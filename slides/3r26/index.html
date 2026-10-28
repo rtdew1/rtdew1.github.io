@@ -1,0 +1,1432 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=1280">
+<title>Building a Pipeline — Wharton 3R Brown Bag 2026</title>
+<script>MathJax = { tex: { inlineMath: [['\\(','\\)']], displayMath: [['$$','$$']] } };</script>
+<script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
+<style>
+/* ── TOKENS ─────────────────────────────────────────────────── */
+:root {
+  --blue:   #011F5B;   /* Wharton navy — headings, structure */
+  --red:    #990000;   /* Wharton red — rules, sub-bullets, punchlines */
+  --bay:    #004C97;   /* secondary blue — sparing use */
+  --ink:    #1a1a1a;   /* body text */
+  --muted:  #5a5f6e;   /* captions, footnotes, bars */
+  --paper:  #ffffff;   /* slide background */
+  --wash:   #f4f4f0;   /* panels, tinted slides */
+  --rule:   #d8d8d2;   /* hairlines */
+  --serif: 'Palatino Linotype', Palatino, 'Book Antiqua', Georgia, serif;
+  --sans: 'Helvetica Neue', Helvetica, Arial, sans-serif;
+  --slide-w: 1280px;
+  --slide-h: 720px;
+}
+
+/* ── RESET ───────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: #0f1117; font-family: var(--sans); color: var(--ink); }
+
+/* ── STAGE / DECK ────────────────────────────────────────────── */
+#stage { position: fixed; inset: 0; bottom: 44px; display: flex; align-items: center; justify-content: center; }
+#deck { position: relative; width: var(--slide-w); height: var(--slide-h); overflow: hidden; box-shadow: 0 24px 80px rgba(0,0,0,.7); transform-origin: center center; flex-shrink: 0; }
+
+/* ── SLIDE BASE ──────────────────────────────────────────────── */
+.slide { position: absolute; inset: 0; width: var(--slide-w); height: var(--slide-h); background: var(--paper); opacity: 0; pointer-events: none; transition: opacity 0.35s ease; overflow: hidden; }
+.slide.active { opacity: 1; pointer-events: all; }
+
+/* ── ANIMATIONS ──────────────────────────────────────────────── */
+@keyframes fadeUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+.slide.active .anim { animation: fadeUp 0.5s ease both; }
+.slide.active .a1 { animation-delay: 0.05s; }
+.slide.active .a2 { animation-delay: 0.13s; }
+.slide.active .a3 { animation-delay: 0.22s; }
+.slide.active .a4 { animation-delay: 0.31s; }
+.slide.active .a5 { animation-delay: 0.40s; }
+.slide.active .a6 { animation-delay: 0.50s; }
+.slide.active .a7 { animation-delay: 0.60s; }
+
+/* ── PROGRESSIVE REVEALS ─────────────────────────────────────── */
+.step { opacity: 0; transform: translateY(10px); transition: opacity 0.3s ease, transform 0.3s ease; }
+.step.visible { opacity: 1; transform: translateY(0); }
+.qa .slide, .qa .step, .qa .s-content__img-right, .qa .jmap__arrow { transition: none !important; }
+.qa .anim { animation: none !important; }
+
+/* ── SHARED ELEMENTS ─────────────────────────────────────────── */
+.eyebrow { font-family: var(--sans); font-size: 13px; font-weight: 700; letter-spacing: 0.15em; text-transform: uppercase; color: var(--red); margin-bottom: 12px; }
+.titlerule { width: 88px; height: 4px; background: var(--red); margin: 2px 0 22px; }
+
+.blist { list-style: none; display: flex; flex-direction: column; gap: 19px; }
+.blist li { display: flex; gap: 18px; align-items: flex-start; }
+.blist__dot { flex-shrink: 0; width: 9px; height: 9px; background: var(--blue); margin-top: 12px; }
+.blist__text { font-size: var(--slide-font-size, 22px); font-weight: 400; line-height: 1.45; color: var(--ink); max-width: 1060px; }
+.blist__text strong { font-weight: 700; color: var(--blue); }
+.blist__text em { font-style: italic; }
+.blist__sub { list-style: none; display: flex; flex-direction: column; gap: 9px; margin-top: 12px; padding-left: 4px; }
+.blist__sub li { display: flex; gap: 14px; align-items: flex-start; }
+.blist__sub__dot { flex-shrink: 0; width: 7px; height: 7px; background: var(--red); margin-top: 10px; }
+.blist__sub__text { font-size: calc(var(--slide-font-size, 22px) * 0.9); color: var(--ink); line-height: 1.5; }
+.cites { font-size: 16px; color: var(--bay); }
+
+/* callouts sit offset from the bullet block: indented, with air above */
+.callout-box { background: var(--wash); border-left: 5px solid var(--red); padding: 18px 26px; font-family: var(--serif); font-size: calc(var(--slide-font-size, 22px) * 1.02); font-weight: 400; color: var(--blue); line-height: 1.5; margin: 34px 0 8px 40px; max-width: 980px; }
+.verdict { font-family: var(--serif); font-size: 28px; font-weight: 700; color: var(--red); text-align: center; margin: 36px auto 0; max-width: 980px; line-height: 1.3; }
+.redword { color: var(--red); font-weight: 700; }
+.wash-band { background: var(--wash); border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); padding: 16px 24px; margin: 18px 0 26px; text-align: center; }
+.wash-band .eq-display { margin: 0 auto; font-size: 27px; }
+.wordeq { font-family: var(--serif); font-size: 29px; color: var(--blue); line-height: 1.45; }
+.wordeq .op { color: var(--muted); padding: 0 8px; }
+.link-btn { margin-left: auto; font-size: 12px; color: var(--red); text-decoration: none; letter-spacing: 0.12em; }
+.skip-tag { font-size: 12px; color: var(--red); letter-spacing: 0.12em; margin-left: 14px; }
+.footnote { font-family: var(--serif); font-style: italic; font-size: 16px; color: var(--muted); border-top: 1px solid var(--rule); margin-top: 14px; padding-top: 10px; line-height: 1.5; }
+
+/* ── MATH (MathJax) ──────────────────────────────────────────── */
+.eq-display { text-align: center; font-size: 27px; color: var(--ink); margin: 32px auto 30px; max-width: 1040px; width: 100%; }
+.eq-display mjx-container { margin: 0 !important; }
+
+/* ── S-DARK — title & part headers ───────────────────────────── */
+.s-dark { display: grid; grid-template-rows: 56px 1fr 56px; background: var(--paper); overflow: hidden; }
+.s-dark--title { grid-template-rows: 1fr 56px; }
+.s-dark__bar { display: flex; align-items: center; padding: 0 76px; border-bottom: 1px solid var(--rule); font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--muted); }
+.s-dark__body { display: flex; flex-direction: column; justify-content: center; padding: 0 76px; }
+.s-dark__rule { width: 88px; height: 4px; background: var(--red); margin: 24px 0 28px; }
+.s-dark__headline { font-family: var(--serif); font-size: 46px; font-weight: 700; line-height: 1.18; color: var(--blue); margin-bottom: 10px; max-width: 1080px; }
+.s-dark__sub { font-family: var(--sans); font-size: 22px; font-weight: 400; line-height: 1.55; color: var(--muted); max-width: 920px; }
+.s-dark__footer { display: flex; align-items: center; padding: 0 76px; border-top: 1px solid var(--rule); font-size: 12px; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; }
+
+/* ── S-FOCUS — claims, hinges, thank-you ─────────────────────── */
+.s-focus { display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--wash); text-align: center; padding: 80px; overflow: hidden; gap: 0; }
+.s-focus__eyebrow { font-family: var(--sans); font-size: 13px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--red); margin-bottom: 30px; }
+.s-focus__text { font-family: var(--serif); font-size: 44px; font-weight: 700; line-height: 1.22; color: var(--blue); max-width: 1040px; margin-bottom: 26px; }
+.s-focus__sub { font-family: var(--sans); font-size: 22px; font-weight: 400; line-height: 1.55; color: var(--muted); max-width: 880px; margin-bottom: 10px; }
+.s-focus__sub + .s-focus__sub { margin-top: -2px; }
+.s-focus__note { font-family: var(--serif); font-style: italic; font-size: 16px; color: var(--muted); margin-top: 30px; }
+.qr-wrap { margin-top: 30px; background: var(--paper); padding: 14px; border: 1px solid var(--rule); }
+.qr-wrap svg { display: block; width: 180px; height: 180px; }
+
+/* ── S-IMAGE — one full-bleed picture ────────────────────────── */
+.s-image { display: flex; align-items: center; justify-content: center; background: #0b0d13; }
+.s-image img { max-width: 100%; max-height: 100%; object-fit: contain; }
+
+/* ── S-CONTENT — the workhorse ───────────────────────────────── */
+.s-content { display: grid; grid-template-rows: 46px 1fr; background: var(--paper); }
+.s-content__bar { display: flex; align-items: center; padding: 0 76px; background: var(--paper); border-bottom: 1px solid var(--rule); font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); }
+.s-content--appendix .s-content__bar { background: var(--wash); }
+.s-content__body { padding: 36px 76px 30px; display: flex; flex-direction: column; overflow: hidden; }
+.s-content__heading { font-family: var(--serif); font-size: 36px; font-weight: 700; line-height: 1.2; color: var(--blue); margin-bottom: 14px; max-width: 1090px; }
+.s-content__sub { font-family: var(--sans); font-size: var(--slide-font-size, 22px); font-weight: 400; color: var(--muted); line-height: 1.5; margin-bottom: 20px; max-width: 1020px; }
+/* the heading stays at the top; the body of the frame centers in the remaining space; footnotes pin to the bottom */
+.s-content__main { flex: 1; display: flex; flex-direction: column; justify-content: center; min-height: 0; }
+/* exhibits sit beside the text, top-aligned with the first bullet */
+.s-content__img-wrap { display: grid; grid-template-columns: 1fr auto; gap: 32px; min-height: 0; align-items: start; }
+.s-content__img-left { display: flex; flex-direction: column; min-height: 0; }
+.s-content__img-right { display: flex; align-items: flex-start; justify-content: center; padding-top: 4px; opacity: 0; transform: translateX(16px); transition: opacity 0.4s ease, transform 0.4s ease; }
+.slide:has(.step.visible):not(:has(.img-trigger)) .s-content__img-right { opacity: 1; transform: translateX(0); }
+.img-trigger { display: none !important; }
+.s-content__img-right img { width: auto; height: auto; max-width: 100%; max-height: 520px; object-fit: contain; }
+#f-landscape:has(.blist > li:nth-child(2).visible) .s-content__img-right { opacity: 1; transform: translateX(0); }
+
+/* ── S-COMPARE — two-column contrasts ────────────────────────── */
+.s-compare { display: grid; grid-template-rows: 88px 1fr; background: var(--paper); }
+.s-compare__bar { display: flex; align-items: center; padding: 0 76px; background: var(--paper); border-bottom: 1px solid var(--rule); font-family: var(--serif); font-size: 30px; font-weight: 700; color: var(--blue); }
+.s-compare__body { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; padding: 30px 76px 34px; }
+.compare-col { background: var(--wash); border-top: 5px solid var(--blue); padding: 24px 26px 20px; display: flex; flex-direction: column; }
+.compare-col--alt { border-top-color: var(--red); }
+.compare-col__header { font-family: var(--serif); font-size: 24px; font-weight: 700; color: var(--blue); margin-bottom: 12px; }
+.compare-col--alt .compare-col__header { color: var(--red); }
+.compare-col__items { display: flex; flex-direction: column; gap: 0; flex: 1; }
+.compare-col__item { font-family: var(--sans); font-size: var(--slide-font-size, 21px); color: var(--ink); line-height: 1.5; padding: 11px 0; border-bottom: 1px solid var(--rule); }
+.compare-col__item:last-child { border-bottom: none; }
+.compare-col__item strong { font-weight: 700; color: var(--blue); }
+.compare-col__item em { font-style: italic; }
+.compare-col__note { font-family: var(--serif); font-style: italic; font-size: 16.5px; color: var(--muted); border-top: 1px dashed var(--rule); padding-top: 12px; margin-top: 12px; }
+.compare-col__stat { font-family: var(--serif); font-size: 42px; font-weight: 700; color: var(--red); line-height: 1.1; margin-top: 14px; }
+.compare-col__stat-label { font-size: 15.5px; color: var(--muted); margin-top: 4px; letter-spacing: 0.04em; }
+.s-compare__foot { grid-column: 1 / -1; }
+
+/* ── TAKEAWAYS ───────────────────────────────────────────────── */
+.takeaways { display: flex; flex-direction: column; max-width: 1060px; }
+.takeaway { display: flex; align-items: baseline; gap: 26px; padding: 28px 0; border-bottom: 1px solid var(--rule); }
+.takeaway:last-child { border-bottom: none; }
+.takeaway__num { font-family: var(--serif); font-size: 24px; font-weight: 700; color: var(--red); flex-shrink: 0; }
+.takeaway__text { font-family: var(--serif); font-size: 26px; font-weight: 400; line-height: 1.4; color: var(--blue); }
+
+/* ── ABOUT-ME GRID ───────────────────────────────────────────── */
+.about { display: grid; grid-template-columns: 400px 1fr; gap: 44px; min-height: 0; }
+.about__creds { background: var(--wash); border-left: 5px solid var(--blue); padding: 26px 28px; display: flex; flex-direction: column; gap: 18px; }
+.about__name { font-family: var(--serif); font-size: 30px; font-weight: 700; color: var(--blue); line-height: 1.1; }
+.about__role { font-size: 17.5px; color: var(--ink); line-height: 1.45; margin-top: 4px; }
+.about__label { font-family: var(--sans); font-size: 12px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--red); margin-bottom: 4px; }
+.about__value { font-size: 16.5px; color: var(--ink); line-height: 1.5; }
+
+/* ── ROWS OF PICTURES ────────────────────────────────────────── */
+.collage { position: relative; width: 470px; height: 500px; }
+.collage img { position: absolute; border: 1px solid var(--rule); background: #fff; }
+.logo-row { display: flex; gap: 30px; align-items: flex-end; justify-content: center; }
+.logo-row figure { text-align: center; }
+.logo-row img { height: 104px; width: auto; }
+.logo-row figcaption { font-size: 15px; color: var(--muted); margin-top: 8px; }
+.fig-pair { display: flex; gap: 24px; align-items: center; justify-content: center; min-height: 0; margin-top: 14px; }
+.fig-pair img { max-height: 380px; max-width: 100%; object-fit: contain; }
+.fig-pair .step { display: flex; justify-content: center; flex: 1; min-width: 0; }
+.figrow { display: flex; gap: 18px; align-items: center; justify-content: center; flex: 1; min-height: 0; margin-top: 12px; }
+.figrow img { max-height: 285px; width: auto; max-width: 100%; }
+.figrow .fg2 img { max-height: 245px; }
+.figrow .fg1, .figrow .fg2, .figrow .fg3 { display: flex; gap: 18px; min-width: 0; }
+.fig-full { display: flex; align-items: center; justify-content: center; min-height: 0; margin-top: 18px; }
+.fig-full img { max-width: 100%; height: auto; object-fit: contain; }
+.figlabel { font-size: 16px; color: var(--muted); margin-bottom: 4px; }
+
+/* ── NAV CHROME ──────────────────────────────────────────────── */
+#chrome { position: fixed; bottom: 0; left: 0; right: 0; height: 44px; background: rgba(5,5,15,0.88); backdrop-filter: blur(10px); display: flex; align-items: center; justify-content: center; gap: 18px; z-index: 1000; }
+#dots { display: flex; gap: 5px; align-items: center; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(255,255,255,0.25); cursor: pointer; transition: all 0.2s; }
+.dot.active { background: #fff; transform: scale(1.35); }
+#progress-track { width: 100px; height: 3px; background: rgba(255,255,255,0.12); border-radius: 3px; overflow: hidden; }
+#progress-fill { height: 100%; background: var(--red); border-radius: 3px; transition: width 0.3s ease; width: 0%; }
+#counter { font-size: 12px; color: rgba(255,255,255,0.4); min-width: 52px; text-align: center; font-family: var(--sans); }
+.chrome-btn { background: transparent; border: none; color: rgba(255,255,255,0.45); cursor: pointer; font-size: 15px; padding: 4px 6px; transition: color 0.2s; }
+.chrome-btn:hover { color: #fff; }
+
+/* ── PRINT ───────────────────────────────────────────────────── */
+@media print {
+  @page { size: 1280px 720px; margin: 0; }
+  * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  html, body { width: 1280px; height: auto; overflow: visible; background: #fff; margin: 0; }
+  #stage { position: static; display: block; transform: none; bottom: 0; }
+  #deck { position: static; width: 1280px; height: auto; overflow: visible; box-shadow: none; transform: none !important; }
+  #chrome { display: none !important; }
+  .slide { position: relative !important; transform: none !important; page-break-after: always; break-after: page; width: 1280px !important; height: 720px !important; overflow: hidden !important; opacity: 1 !important; pointer-events: none !important; }
+  .step { opacity: 1 !important; transform: none !important; }
+  .anim { animation: none !important; opacity: 1 !important; transform: none !important; }
+  .slide.s-dark    { display: grid !important; }
+  .slide.s-focus   { display: flex !important; }
+  .slide.s-image   { display: flex !important; }
+  .slide.s-content { display: grid !important; }
+  .slide.s-compare { display: grid !important; }
+  .slide.s-talk    { display: flex !important; }
+  .fig-stack .over { opacity: 1 !important; }
+  .fig-pair .geo { opacity: 1 !important; transform: none !important; }
+  .jmap__arrow { opacity: 1 !important; transform: none !important; }
+  .s-content__img-right { opacity: 1 !important; transform: none !important; }
+}
+
+/* ── STRIPS & FIGURES ────────────────────────────────────────── */
+.jmap { display: flex; align-items: stretch; gap: 10px; margin: 44px 36px 0; }
+.jmap__chip { flex: 1; background: var(--wash); border: 1px solid var(--rule); padding: 20px 14px; text-align: center; display: flex; flex-direction: column; gap: 7px; justify-content: center; min-width: 0; }
+.jmap__chip strong { font-size: 20px; color: var(--blue); line-height: 1.25; }
+.jmap__chip span { font-size: 16px; color: var(--muted); line-height: 1.35; }
+.jmap__chip--end { background: var(--blue); border-color: var(--blue); }
+.jmap__chip--end strong { color: #fff; }
+.jmap__chip--end span { color: rgba(255,255,255,0.7); }
+.jmap__chip--alert { background: var(--paper); border: 2px solid var(--red); }
+.jmap__chip--alert strong { color: var(--red); }
+.jmap__arrow { align-self: center; color: var(--muted); font-size: 21px; flex: 0 0 auto; }
+.jmap:has(.step) .jmap__arrow { opacity: 0; transform: scale(0.6); transition: opacity 0.3s ease 0.15s, transform 0.3s ease 0.15s; }
+.jmap .jmap__arrow:has(+ .jmap__chip.visible) { opacity: 1; transform: none; }
+
+/* ── v5 additions (Ryan's annotated handout, 2026-10-21) ─────────── */
+.callout-box--center { margin: 48px auto 0; text-align: center; border-left: none; border-top: 4px solid var(--red); padding: 22px 34px; max-width: 1000px; font-size: 26px; }
+/* THIS TALK: two bars, revisited as the Part openers */
+.s-talk { display: flex; flex-direction: column; justify-content: center; background: var(--wash); padding: 60px 110px; overflow: hidden; }
+.s-talk .eyebrow { margin-bottom: 14px; }
+.talkbar { display: grid; grid-template-columns: 130px 1fr; align-items: center; gap: 34px; background: var(--paper); border: 1px solid var(--rule); border-left: 7px solid var(--blue); padding: 30px 38px; margin-top: 24px; transition: opacity 0.6s ease; }
+.talkbar--two { border-left-color: var(--red); }
+.talkbar__part { font-family: var(--serif); font-size: 28px; font-weight: 700; color: var(--blue); }
+.talkbar--two .talkbar__part { color: var(--red); }
+.talkbar__title { font-family: var(--serif); font-size: 31px; font-weight: 700; line-height: 1.22; color: var(--blue); }
+.talkbar__sub { font-size: 20.5px; color: var(--ink); line-height: 1.45; margin-top: 8px; }
+.talkbar__credit { font-size: 15.5px; color: var(--muted); margin-top: 10px; }
+/* the papers under each bar: a hanging-indent reference list */
+.talkbar__refs { list-style: none; margin-top: 10px; display: flex; flex-direction: column; gap: 4px; }
+.talkbar__refs li { font-size: 15px; color: var(--muted); line-height: 1.4; padding-left: 18px; text-indent: -18px; }
+.talkbar__refs li::before { content: '\2013'; display: inline-block; width: 18px; text-indent: 0; color: var(--muted); }
+.fade-trigger.visible + .talkbar { opacity: 0.18; }
+.fade-trigger { position: absolute; width: 0; height: 0; overflow: hidden; }
+.cue { display: none; }
+/* Part I method frames: the pipeline on top, the active step shaded red, illustration + notes below */
+.jmap--top { margin: 6px 36px 0; }
+.jmap .jmap__chip--active { background: var(--red); border-color: var(--red); }
+.jmap .jmap__chip--active strong { color: #fff; }
+.jmap .jmap__chip--active span { color: rgba(255,255,255,0.85); }
+.stepgrid { display: grid; grid-template-columns: 540px 1fr; gap: 40px; margin: 32px 36px 0; align-items: start; }
+.illus { background: var(--wash); border: 1px solid var(--rule); padding: 14px 18px; display: flex; align-items: center; justify-content: center; min-height: 330px; }
+.illus img { max-width: 100%; max-height: 316px; object-fit: contain; }
+.embed-sketch { display: flex; align-items: center; gap: 14px; }
+.embed-sketch__dresses { display: flex; flex-direction: column; gap: 14px; }
+.embed-sketch__dresses img { height: 138px; width: auto; border: 1px solid var(--rule); }
+.embed-sketch svg text { font-family: var(--sans); font-size: 16px; fill: var(--muted); }
+/* UMM taxonomy: three wash columns */
+.taxo { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 22px; margin-top: 26px; }
+.taxo__col { background: var(--wash); border-top: 5px solid var(--blue); padding: 18px 20px 16px; }
+.taxo__col:nth-child(2) { border-top-color: var(--bay); }
+.taxo__col:nth-child(3) { border-top-color: var(--red); }
+.taxo__head { font-family: var(--serif); font-size: 23px; font-weight: 700; color: var(--blue); margin-bottom: 10px; }
+.taxo__item { font-size: 19.5px; line-height: 1.45; color: var(--ink); padding: 9px 0; border-top: 1px solid var(--rule); }
+.taxo__item strong { color: var(--blue); }
+.taxo__col:nth-child(3) .taxo__item strong { color: var(--red); }
+.taxo__vs { color: var(--muted); font-style: italic; }
+/* v5.2 (Ryan's presentation notes, 2026-10-21 evening) */
+/* bodies start just under the rule; only figure-only frames center */
+.s-content__main { justify-content: flex-start; padding-top: 30px; }
+.s-content__main--center { justify-content: center; padding-top: 0; }
+/* callouts in sans, with air above */
+.callout-box { font-family: var(--sans); font-weight: 400; margin-top: 48px; }
+.callout-box--center { margin-top: 64px; }
+/* [More Info] sits hard in the bottom-right corner of the frame */
+.link-btn--corner { position: absolute; right: 16px; bottom: 12px; margin: 0; font-size: 12px; }
+.corner-links { position: absolute; right: 16px; bottom: 12px; display: flex; gap: 22px; }
+.corner-links .link-btn { margin: 0; font-size: 12px; }
+/* a non-bullet header above a short list */
+.blist__head { font-size: 21px; font-weight: 700; color: var(--blue); margin: 2px 0 16px; }
+/* a numbered list of steps inside a bullet */
+.numlist { list-style: none; margin-top: 12px; display: flex; flex-direction: column; gap: 9px; }
+.blist .numlist li { display: flex; gap: 12px; align-items: flex-start; font-size: calc(var(--slide-font-size, 22px) * 0.93); line-height: 1.45; }
+.numlist__n { font-family: var(--serif); font-weight: 700; color: var(--red); flex-shrink: 0; min-width: 18px; }
+/* a figure that builds: overlays appear with the matching bullets */
+.fig-stack { position: relative; }
+.fig-stack img { display: block; max-width: 100%; max-height: 316px; }
+.fig-stack .over { position: absolute; inset: 0; opacity: 0; transition: opacity 0.3s ease; }
+#f-step3:has(.blist > li:nth-child(2).visible) .over-d { opacity: 1; }
+#f-step3:has(.blist > li:nth-child(3).visible) .over-cd { opacity: 1; }
+/* exhibits that wait for a particular bullet */
+#f-conjoint:has(.cue.visible) .s-content__img-right,
+#f-practice .s-content__img-right,
+#f-umm:has(.cue-a.visible) .s-content__img-right { opacity: 1; transform: translateX(0); }
+#f-umm:has(.cue-b.visible) .over-b, #f-umm:has(.cue-c.visible) .over-c, #f-umm:has(.cue-d.visible) .over-d { opacity: 1; }
+.fig-stack--umm img { max-height: 350px; }
+.umm-head { font-family: var(--sans); font-size: 22px; font-weight: 700; color: var(--blue); line-height: 1.3; }
+.umm-gloss { font-size: 18px; color: var(--muted); text-align: center; margin-top: 2px; }
+/* Supplement frames carry no builds: exhibits and figure pairs are always shown */
+.s-content--appendix .s-content__img-right { opacity: 1; transform: none; }
+.s-content--appendix .fig-pair > div { display: flex; justify-content: center; flex: 1; min-width: 0; }
+.s-content--appendix .figrow { margin-top: 30px; }
+.capfig { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; }
+.capfig img { object-fit: contain; }
+.capfig .figlabel { font-size: 16.5px; text-align: center; line-height: 1.4; }
+.s-content--appendix .figrow img { max-height: 300px; }
+.s-content--appendix .figrow .fg2 img { max-height: 262px; }
+#f-results:has(.blist > li:nth-child(3).visible) .s-content__img-right,
+#f-prev:has(.blist > li:nth-child(3).visible) .s-content__img-right { opacity: 1; transform: translateX(0); }
+.fig-pair .geo { display: flex; flex: 1; min-width: 0; justify-content: center; opacity: 0; transform: translateY(10px); transition: opacity 0.3s ease, transform 0.3s ease; }
+.talkbar__title { font-size: 29px; }
+.figure-placeholder { width: 520px; height: 420px; border: 2px dashed var(--rule); background: var(--wash); display: flex; flex-direction: column; justify-content: center; text-align: center; padding: 30px; font-size: 19px; color: var(--muted); line-height: 1.5; gap: 14px; }
+.figure-placeholder strong { color: var(--blue); }
+.figure-placeholder span { font-size: 15px; }
+.figure-placeholder code { font-family: Menlo, monospace; font-size: 14px; }
+.brandspace text { font-family: var(--sans); }
+/* the map is itself a build; its brand groups build after it */
+svg.brandspace.step { display: block; }
+.brandspace g.step { transition: opacity 0.3s ease; transform: none; }
+.brandspace .bs-brand { font-size: 20px; font-weight: 700; fill: var(--blue); }
+.brandspace .bs-brand--red { fill: var(--red); }
+.brandspace .bs-note { font-size: 16px; fill: var(--muted); }
+.brandspace .bs-axis { font-size: 16px; font-style: italic; fill: var(--muted); }
+/* compare frame: boxes hug their content, verdict comes up */
+.s-compare__body--tight { grid-template-rows: auto 1fr; align-items: stretch; row-gap: 0; }
+.s-compare__body--tight .compare-col__items { flex: 0 0 auto; }
+/* the big numbers sit at the bottom of equal-height boxes, so they align across the columns, with air above */
+.s-compare__body--tight .compare-col__stat { margin-top: auto; padding-top: 26px; }
+.s-compare__body--tight .s-compare__foot { display: flex; flex-direction: column; justify-content: center; }
+/* the two-bar frame without its eyebrow */
+.talkbar__credit { line-height: 1.5; }
+.takeaway__text strong { color: var(--blue); }
+/* stacked transition: the incoming slide fades in above the outgoing one, which stays opaque until the fade ends */
+.slide.active { z-index: 2; }
+.slide.leaving { opacity: 1; z-index: 1; pointer-events: none; transition: none; }
+.jmap--big .jmap__chip strong { font-size: 24px; }
+.jmap--big .jmap__chip span { font-size: 18px; }
+.jmap--big .jmap__arrow { font-size: 28px; }
+
+/* ── 3R deck additions (2026-10-26) ─────────────────────────── */
+/* a year stamp at the right end of the bar */
+.bar-year { margin-left: auto; color: var(--red); letter-spacing: 0.16em; }
+/* artifacts: screenshots of old slides and of the papers, with a short caption */
+.artifact { display: flex; flex-direction: column; align-items: center; gap: 10px; min-width: 0; margin: 0; }
+.artifact img { display: block; border: 1px solid var(--rule); background: #fff; object-fit: contain; max-width: 100%; }
+.artifact--paper img { border: none; }
+.artifact figcaption { font-family: var(--serif); font-style: italic; font-size: 17px; color: var(--muted); text-align: center; line-height: 1.35; max-width: 620px; }
+.artrow { display: flex; gap: 28px; justify-content: center; align-items: flex-start; }
+.artrow + .artrow { margin-top: 16px; }
+.artcol { display: flex; flex-direction: column; gap: 16px; }
+.s-content__main--tight { padding-top: 12px; }
+/* one centered lead line under a strip or above an exhibit */
+.lead { font-size: 23px; line-height: 1.45; color: var(--ink); text-align: center; margin: 26px auto 22px; max-width: 1060px; }
+.lead strong { color: var(--blue); }
+/* two columns: text left, exhibit right, top-aligned */
+.twocol { display: grid; grid-template-columns: 1fr auto; gap: 40px; align-items: start; }
+/* quotes from reviews and emails */
+.quote { font-family: var(--serif); font-size: 23.5px; line-height: 1.5; color: var(--blue); border-left: 5px solid var(--red); padding: 4px 0 4px 28px; max-width: 1080px; }
+.quote + .quote { margin-top: 30px; }
+.quote__who { display: block; font-family: var(--sans); font-size: 17px; color: var(--muted); margin-top: 10px; }
+.quote .gap { color: var(--muted); }
+.quote--box { background: var(--wash); border-left: 5px solid var(--red); padding: 22px 28px; font-size: 22px; }
+.quote__label { font-family: var(--sans); font-size: 19px; font-weight: 700; color: var(--blue); margin-bottom: 10px; }
+/* the three-problems strip: chips a little taller, labels larger */
+.jmap--problems .jmap__chip { padding: 18px 16px; }
+.jmap--problems .jmap__chip strong { font-size: 21px; }
+.jmap--problems .jmap__chip span { font-size: 17px; }
+/* the timeline strip */
+.jmap--time .jmap__chip { padding: 48px 14px; }
+.jmap--time .jmap__chip strong { font-size: 30px; color: var(--red); }
+.jmap--time .jmap__chip span { font-size: 21px; color: var(--ink); }
+.jmap--time .jmap__chip--end strong { color: #fff; }
+.jmap--time .jmap__chip--end span { color: rgba(255,255,255,0.85); }
+/* the family tree: absolutely placed nodes over an SVG of elbow connectors */
+.tree { position: relative; width: 1128px; height: 470px; margin: 0 auto; }
+.tree__edges { position: absolute; left: 0; top: 0; width: 1128px; height: 470px; overflow: visible; }
+.tree__edges path { fill: none; stroke: #b4b4ab; stroke-width: 2; }
+.tree__edges path.dash { stroke: var(--bay); stroke-dasharray: 6 6; }
+.tree__edges g.step { transform: none; transition: opacity 0.3s ease; }
+.tnode { position: absolute; height: 82px; background: var(--wash); border: 1px solid var(--rule); display: flex; flex-direction: column; justify-content: center; padding: 6px 12px; text-align: center; transition: opacity 0.3s ease, background 0.3s ease, transform 0.3s ease; }
+.tnode strong { font-size: 19.5px; color: var(--blue); line-height: 1.2; }
+.tnode span { font-size: 17px; color: var(--muted); line-height: 1.25; margin-top: 3px; }
+.tnode--root { background: var(--blue); border-color: var(--blue); }
+.tnode--root strong { color: #fff; font-size: 21px; }
+.tnode--root span { color: rgba(255,255,255,0.8); }
+.tnode--branch { background: var(--paper); border: 2px solid var(--blue); }
+.tnode.hot { background: var(--red); border-color: var(--red); }
+.tnode.hot strong { color: #fff; }
+.tnode.hot span { color: rgba(255,255,255,0.88); }
+.tree--focusA .gB, .tree--focusB .gA { opacity: 0.32; }
+.tree--focusA .tnode.gA, .tree--focusB .tnode.gB { background: var(--red); border-color: var(--red); }
+.tree--focusA .tnode.gA strong, .tree--focusB .tnode.gB strong { color: #fff; }
+.tree--focusA .tnode.gA span, .tree--focusB .tnode.gB span { color: rgba(255,255,255,0.88); }
+#f-tree1:has(.cue-focusA.visible) .tnode.gA { background: var(--red); border-color: var(--red); }
+#f-tree1:has(.cue-focusA.visible) .tnode.gA strong { color: #fff; }
+#f-tree1:has(.cue-focusA.visible) .tnode.gA span { color: rgba(255,255,255,0.88); }
+/* the roots frame: three wash columns */
+.roots { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; }
+.roots__col { background: var(--wash); border-top: 5px solid var(--blue); padding: 20px 22px 18px; }
+.roots__col:nth-child(2) { border-top-color: var(--bay); }
+.roots__col:nth-child(3) { border-top-color: var(--red); }
+.roots__head { font-family: var(--serif); font-size: 27px; font-weight: 700; color: var(--blue); }
+.roots__from { font-family: var(--serif); font-style: italic; font-size: 19px; color: var(--muted); line-height: 1.4; margin: 6px 0 12px; }
+.roots__item { font-size: 23px; line-height: 1.4; color: var(--ink); padding: 13px 0; border-top: 1px solid var(--rule); }
+.roots__item strong { color: var(--blue); }
+/* the current-work frame: three columns of short lines */
+.now { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 24px; }
+.now .roots__head { font-size: 24px; line-height: 1.2; }
+.now .roots__item { font-size: 21px; line-height: 1.35; padding: 9px 0; }
+/* coauthors in small type on their own line (Ryan, 2026-10-27) */
+.now__with { display: block; color: var(--muted); font-size: 17px; line-height: 1.35; margin-top: 3px; }
+/* the origins frame */
+.origins .takeaway { padding: 36px 0; }
+.origins .takeaway__text { font-size: 30px; }
+.today-tag { font-family: var(--sans); font-size: 15px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: #fff; background: var(--red); padding: 4px 10px; margin-left: 14px; vertical-align: 4px; }
+.lessons .takeaway { padding: 24px 0; }
+.lessons .takeaway__text { font-size: 27px; }
+.jmap--time .jmap__arrow { font-size: 28px; }
+.lessons .takeaway__num, .origins .takeaway__num { font-size: 28px; }
+/* the tree builds by cues: branch A, branch B, the projects, then the first branch shaded */
+#f-tree1 .t-a, #f-tree1 .t-b, #f-tree1 .t-leaf { opacity: 0; transition: opacity 0.3s ease; }
+#f-tree1:has(.cue-a.visible) .t-a, #f-tree1:has(.cue-b.visible) .t-b, #f-tree1:has(.cue-leaves.visible) .t-leaf { opacity: 1; }
+#f-tree1:has(.cue-focusA.visible) .gB { opacity: 0.32; }
+@media print { #f-tree1 .t-a, #f-tree1 .t-b, #f-tree1 .t-leaf { opacity: 1 !important; } }
+/* the VAE strip on the influencer branch: what goes in, the latent vector, what it is used for */
+.vae { display: flex; align-items: stretch; margin: 22px auto 0; width: 100%; max-width: 1128px; }
+.vae__tag { flex: 0 0 auto; display: flex; align-items: center; background: var(--blue); color: #fff; font-family: var(--sans); font-size: 17px; font-weight: 700; letter-spacing: 0.12em; padding: 0 18px; }
+.vae__chip { flex: 1 1 0; background: var(--wash); border-top: 4px solid var(--bay); padding: 10px 18px 13px; }
+.vae__chip--z { border-top-color: var(--red); }
+.vae__k { font-family: var(--sans); font-size: 14px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.vae__v { font-size: 20.5px; line-height: 1.35; color: var(--ink); margin-top: 3px; }
+.vae__arrow { flex: 0 0 auto; align-self: center; color: var(--muted); font-size: 24px; padding: 0 8px; }
+
+/* round 3 (2026-10-27): small labels over equation bands; frame 25's two illustrations */
+.het-k { font-family: var(--sans); font-size: 16px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); }
+.apm-grid { grid-template-columns: 1fr 1fr; gap: 32px; margin: 20px 0 0; }
+.apm-fig { margin: 0; }
+.apm-fig .illus { min-height: 300px; }
+.apm-fig figcaption { font-family: var(--serif); font-style: italic; font-size: 17px; color: var(--muted); text-align: center; line-height: 1.35; margin-top: 8px; }
+#f-apm:has(.cue-d.visible) .over-d, #f-apm:has(.cue-cd.visible) .over-cd { opacity: 1; }
+/* frame 19: the real Shake Shack logo beside its verdict */
+.ss-real { display: flex; align-items: center; justify-content: center; gap: 30px; margin-top: 12px; }
+.ss-real .lead { font-size: 21px; line-height: 1.45; text-align: left; max-width: 880px; }
+</style>
+</head>
+<body>
+<div id="stage">
+<div id="deck">
+
+<!-- ═══ 1 · TITLE ═══ -->
+<section class="slide s-dark s-dark--title active" style="grid-template-rows:1fr;">
+  <div class="s-dark__body">
+    <div class="eyebrow anim a1">3R · October 2026</div>
+    <h1 class="s-dark__headline anim a2" style="font-size:56px;">Building a Pipeline</h1>
+    <p class="s-dark__sub anim a2" style="font-size:26px; margin-top:6px;">My current research, and how I got here</p>
+    <div class="s-dark__rule anim a3"></div>
+    <p class="s-dark__sub anim a4" style="font-size:20px; line-height:1.75; color:var(--ink);"><strong style="color:var(--blue);">Ryan Dew</strong> — The Wharton School, University of Pennsylvania</p>
+  </div>
+</section>
+
+<!-- ═══ 2 · CURRENT RESEARCH ═══ -->
+<section class="slide s-content" id="f-now">
+  <div class="s-content__bar anim a1"><span>Introduction</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Current research</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main">
+      <div class="now">
+        <div class="roots__col step">
+          <div class="roots__head">Preference measurement with unstructured data</div>
+          <div class="roots__item" style="margin-top:12px;">Generative product design<span class="now__with">with Weixin He</span></div>
+          <div class="roots__item">AI-powered conjoint<span class="now__with">with Lan E. Luo</span></div>
+          <div class="roots__item">Heterogeneity from unstructured data<span class="now__with">with Khai Chiong</span></div>
+        </div>
+        <div class="roots__col step">
+          <div class="roots__head">Measurement, especially marketing mix models</div>
+          <div class="roots__item" style="margin-top:12px;">What MMMs can and cannot identify<span class="now__with">with Nicolas Padilla and Anya Shchetkina</span></div>
+          <div class="roots__item">Fusing experiments with MMMs<span class="now__with">with Nicolas Padilla and Connor Campbell</span></div>
+        </div>
+        <div class="roots__col step">
+          <div class="roots__head">"Miscellanea," often models of dynamics</div>
+          <div class="roots__item" style="margin-top:12px;">Habit formation<span class="now__with">with Christophe Van den Bulte</span></div>
+          <div class="roots__item">Dynamic preferences<span class="now__with">with Yuhao Fan</span></div>
+          <div class="roots__item">Market structure<span class="now__with">with Mingyung Kim</span></div>
+          <div class="roots__item">Influencer feedback<span class="now__with">with Zijun Tian and Raghu Iyengar</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 3 · ORIGINS ═══ -->
+<section class="slide s-content" id="f-origins">
+  <div class="s-content__bar anim a1"><span>Introduction</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Almost all of it started in grad school</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main">
+      <div class="takeaways origins">
+        <div class="takeaway step"><div class="takeaway__num">1</div><div class="takeaway__text"><strong>Bayesian nonparametrics:</strong> a class project, built on a problem from a summer internship</div></div>
+        <div class="takeaway step"><div class="takeaway__num">2</div><div class="takeaway__text"><strong>Ad measurement:</strong> conversations with Kinshuk Jerath, a WCAI data opportunity, and TA'ing causal inference</div></div>
+        <div class="takeaway step"><div class="takeaway__num">3</div><div class="takeaway__text"><strong>Unstructured data:</strong> a consumer behavior class and trends in the field <span class="today-tag">Today</span></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 4 · THIS TALK: two parts; one click fades Part II ═══ -->
+<section class="slide s-talk" id="f-talk">
+  <div class="talkbar talkbar--one">
+    <div class="talkbar__part">Part I</div>
+    <div>
+      <div class="talkbar__title">The life of one paper</div>
+      <div class="talkbar__sub">Letting Logos Speak, from a class project to <em>Marketing Science</em></div>
+    </div>
+  </div>
+  <span class="fade-trigger step"></span>
+  <div class="talkbar talkbar--two">
+    <div class="talkbar__part">Part II</div>
+    <div>
+      <div class="talkbar__title">From a paper to a stream</div>
+      <div class="talkbar__sub">The projects that grew out of it: preference measurement, influencers, market structure, personalization</div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 5 · CB II ═══ -->
+<section class="slide s-content" id="f-cb2">
+  <div class="s-content__bar"><span>Part I · Letting Logos Speak</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Where it started: CB II, information processing</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main s-content__main--center">
+      <div class="artrow" style="gap:56px; align-items:flex-end;">
+        <figure class="artifact artifact--paper step"><img src="img/insp_macinnis_jaworski.png" alt="MacInnis and Jaworski's Figure 1: a proposed model of brand information processing, from needs and motivation through processing to brand attitude" style="height:400px;"><figcaption>MacInnis &amp; Jaworski (1989)</figcaption></figure>
+        <figure class="artifact artifact--paper step"><img src="img/insp_schmitt_wheel.png" alt="Schmitt's wheel of consumer engagement with brands: identifying, experiencing, integrating, signifying, connecting" style="height:420px;"><figcaption>Schmitt (2012)</figcaption></figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 6 · THE FINAL PROJECT ═══ -->
+<section class="slide s-content" id="f-cbproject">
+  <div class="s-content__bar"><span>Part I · Letting Logos Speak</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">The final project: "Building a Logo"</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main s-content__main--tight">
+      <div class="artrow step">
+        <figure class="artifact"><img src="img/cb14_01.png" alt="Title slide: Building a LOGO, using image processing, the psychology of color, and big data methodologies to craft new brand logos" style="height:232px;"></figure>
+        <figure class="artifact"><img src="img/cb14_02.png" alt="Fast food logos: Burger King, McDonald's, Wendy's, KFC, In-N-Out" style="height:232px;"></figure>
+        <figure class="artifact"><img src="img/cb14_04.png" alt="The psychology of color: eight colored Buy buttons with associations" style="height:232px;"></figure>
+      </div>
+      <div class="artrow step">
+        <figure class="artifact"><img src="img/cb14_07.png" alt="Shoe color combinations, from Deng, Hui and Hutchinson (2010)" style="height:232px;"></figure>
+        <figure class="artifact"><img src="img/cb14_09.png" alt="Image processing: color distribution, line orientation, face detection, feature detection" style="height:232px;"></figure>
+        <figure class="artifact"><img src="img/cb14_11.png" alt="A planned data table: brand personality by logo color distribution, distinct elements, distinct colors, and font type" style="height:232px;"></figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 7 · THE PITCH ═══ -->
+<section class="slide s-content" id="f-pitch">
+  <div class="s-content__bar"><span>Part I · Letting Logos Speak</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">The pitch</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main s-content__main--tight">
+      <div class="artrow">
+        <figure class="artifact step"><img src="img/cb14_08.png" alt="Given a set of desired brand associations, can we use aesthetic qualities to build a logo that elicits those associations?" style="height:450px;"></figure>
+        <div class="artcol">
+          <figure class="artifact step"><img src="img/cb14_10.png" alt="A survey mockup: Wawa's logo and questions about the brand" style="height:217px;"></figure>
+          <figure class="artifact step"><img src="img/cb14_12.png" alt="Coffee, premium product, relaxing environment, sophistication: an arrow to the Starbucks logo" style="height:217px;"></figure>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 8 · GREAT JMP IDEA ═══ -->
+<section class="slide s-focus" id="f-jmp">
+  <p class="s-focus__text anim a1" style="font-size:54px;">Great JMP idea!</p>
+  <p class="s-focus__sub step" style="font-size:26px; color:var(--ink);">Fourth year: I did not have the skills to do it</p>
+</section>
+
+<!-- ═══ 9 · THREE PROBLEMS ═══ -->
+<section class="slide s-content" id="f-prob0">
+  <div class="s-content__bar"><span>Part I · Letting Logos Speak</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading">Three problems</h2>
+    <div class="titlerule"></div>
+    <div class="s-content__main" style="justify-content:flex-start; padding-top:0;">
+      <div class="jmap jmap--top jmap--problems">
+        <div class="jmap__chip"><strong>1 · Data</strong><span>Where do the logos come from? The perceptions?</span></div>
+        <div class="jmap__chip"><strong>2 · Scale</strong><span>Too few logos to train machine-learning models</span></div>
+        <div class="jmap__chip"><strong>3 · Substance</strong><span>"Train classifiers to predict stuff" is not a paper</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 10 · PROBLEM 1: DATA ═══ -->
+<section class="slide s-content" id="f-prob1">
+  <div class="s-content__bar"><span>Part I · Letting Logos Speak</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading">Three problems</h2>
+    <div class="titlerule"></div>
+    <div class="s-content__main" style="justify-content:flex-start; padding-top:0;">
+      <div class="jmap jmap--top jmap--problems">
+        <div class="jmap__chip jmap__chip--active"><strong>1 · Data</strong><span>Where do the logos come from? The perceptions?</span></div>
+        <div class="jmap__chip"><strong>2 · Scale</strong><span>Too few logos to train machine-learning models</span></div>
+        <div class="jmap__chip"><strong>3 · Substance</strong><span>"Train classifiers to predict stuff" is not a paper</span></div>
+      </div>
+      <p class="lead step"><strong>Brute force:</strong> collect it myself, on Mechanical Turk. Far easier than expected</p>
+      <div class="artrow step" style="align-items:flex-start;">
+        <figure class="artifact"><img src="img/cb14_10.png" alt="The 2014 class project's survey mockup, with Wawa's logo" style="height:262px;"><figcaption>2014 class project: the survey mockup</figcaption></figure>
+        <figure class="artifact"><img src="img/jm17_11.png" alt="Job-talk slide, Data: large brands, their logos, text from websites and Crunchbase, brand personality ratings from MTurk" style="height:262px;"><figcaption>2017 job talk: the data</figcaption></figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 11 · PROBLEM 2: FEATURES ═══ -->
+<section class="slide s-content" id="f-prob2">
+  <div class="s-content__bar"><span>Part I · Letting Logos Speak</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading">Three problems</h2>
+    <div class="titlerule"></div>
+    <div class="s-content__main" style="justify-content:flex-start; padding-top:0;">
+      <div class="jmap jmap--top jmap--problems">
+        <div class="jmap__chip"><strong>1 · Data</strong><span>Where do the logos come from? The perceptions?</span></div>
+        <div class="jmap__chip jmap__chip--active"><strong>2 · Scale</strong><span>Too few logos to train machine-learning models</span></div>
+        <div class="jmap__chip"><strong>3 · Substance</strong><span>"Train classifiers to predict stuff" is not a paper</span></div>
+      </div>
+      <p class="lead step"><strong>Pivot:</strong> theory-driven features. A limitation that became part of the contribution</p>
+      <div class="artrow step" style="align-items:center;">
+        <figure class="artifact"><img src="img/jm17_07.png" alt="Job-talk slide, Logo Tokenization: summarization, segmentation, and tokenization features" style="height:262px;"><figcaption>2017: three families of features</figcaption></figure>
+        <figure class="artifact artifact--paper"><img src="img/logo_global_feats_amazon.png" alt="Published Figure 1: global features of Amazon's logo: percent whitespace, number of corners, edge gradients, convex hull" style="width:520px;"><figcaption>Published: simpler with every draft (Figure 1)</figcaption></figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 12 · PROBLEM 3: STUCK ═══ -->
+<section class="slide s-content" id="f-prob3">
+  <div class="s-content__bar"><span>Part I · Letting Logos Speak</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading">Three problems</h2>
+    <div class="titlerule"></div>
+    <div class="s-content__main" style="justify-content:flex-start; padding-top:0;">
+      <div class="jmap jmap--top jmap--problems">
+        <div class="jmap__chip"><strong>1 · Data</strong><span>Where do the logos come from? The perceptions?</span></div>
+        <div class="jmap__chip"><strong>2 · Scale</strong><span>Too few logos to train machine-learning models</span></div>
+        <div class="jmap__chip jmap__chip--active"><strong>3 · Substance</strong><span>"Train classifiers to predict stuff" is not a paper</span></div>
+      </div>
+      <figure class="artifact step" style="margin-top:30px;"><img src="img/jm17_12.png" alt="Job-talk slide, Model Mechanics: Deep Exponential Families, with Poisson and Gamma layers and visual, website, and Crunchbase topics" style="height:316px;"><figcaption>2017 job talk: the model</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 13 · JOB MARKET ═══ -->
+<section class="slide s-content" id="f-jm">
+  <div class="s-content__bar"><span>Part I · Letting Logos Speak</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Job market: 80% one paper, 20% this one</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main s-content__main--center">
+      <figure class="artifact anim a4"><img src="img/jm17_01.png" alt="Job-talk slide, My Research: customer analytics and preference evolution greyed out, data-driven design highlighted with Letting Logos Speak, in progress" style="height:430px;"><figcaption>The job talk's turn to logos, November 2017</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 14 · DETOUR: THE READING GROUP ═══ -->
+<section class="slide s-content" id="f-reading">
+  <div class="s-content__bar"><span>Part I · Letting Logos Speak</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Detour: a reading group in computer science</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main s-content__main--center">
+      <div class="artcol" style="align-items:center;">
+        <figure class="artifact step"><img src="img/arxiv_kingma_welling.png" alt="arXiv abstract page: Auto-Encoding Variational Bayes, Kingma and Welling, submitted December 2013" style="height:248px;"></figure>
+        <figure class="artifact step"><img src="img/arxiv_rezende.png" alt="arXiv abstract page: Stochastic Backpropagation and Approximate Inference in Deep Generative Models, Rezende, Mohamed and Wierstra, submitted January 2014" style="height:248px;"></figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 15 · DETOUR: VAES ═══ -->
+<section class="slide s-content" id="f-vae">
+  <div class="s-content__bar"><span>Part I · Letting Logos Speak</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Detour: variational autoencoders</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main">
+      <figure class="artifact artifact--paper anim a4"><img src="img/logo_vae_illus.png" alt="A VAE: an image of a 3 passes through an encoder q(z|x) to a latent z, then a decoder p(x|z) reconstructs it" style="width:1000px;"></figure>
+      <div class="wash-band step" style="margin:28px 0 18px;">
+        <div class="eq-display">$$\mathcal{L}(\theta, \phi;\, x) \;=\; \underbrace{-\,\mathbb{E}_{q_\phi(z \mid x)}\big[\log p_\theta(x \mid z)\big]}_{\text{Reconstruction}} \;+\; \underbrace{\mathrm{KL}\big(q_\phi(z \mid x)\,\|\,p(z)\big)}_{\text{Regularization}}$$</div>
+      </div>
+      <p class="lead step" style="margin-top:6px;">Encoder \(q_\phi\): data &rarr; a few numbers. Decoder \(p_\theta\): numbers &rarr; data. Train both at once</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 16 · THE REALIZATION ═══ -->
+<section class="slide s-content" id="f-realize">
+  <div class="s-content__bar"><span>Part I · Letting Logos Speak</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">The 2017 model was almost a VAE</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main s-content__main--center">
+      <div class="artrow" style="gap:36px;">
+        <figure class="artifact step"><img src="img/jm17_10.png" alt="Job-talk slide, Model Concept: the logo, text, and consumers' perceptions all point to one brand identity" style="width:490px;"><figcaption>2017: one brand identity behind every view</figcaption></figure>
+        <figure class="artifact artifact--paper step"><img src="img/logo_model_diagram_revised.png" alt="Published Figure 9: the multiview VAE, with inference networks from logo, brand personality, text, and industry data to a latent brand representation z, and decoders back to each" style="height:372px;"><figcaption>Published: a multiview VAE (Figure 9)</figcaption></figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 17 · BRAND ARITHMETIC ═══ -->
+<section class="slide s-content" id="f-arith">
+  <div class="s-content__bar"><span>Part I · Letting Logos Speak</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">What it does: brand arithmetic</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main">
+      <p class="lead step" style="margin-top:4px;">Average the health care brands, average the tech brands, and go halfway:</p>
+      <div class="wash-band step" style="margin:6px 0 10px;">
+        <div class="eq-display" style="font-size:30px;">$$z_{\text{MedDevice}} = 0.5\,\bar z_{\text{Health}} + 0.5\,\bar z_{\text{Tech}}$$</div>
+      </div>
+      <p class="lead step">Its nearest real brands: Baxter, Becton-Dickinson, McKesson, Thermo Fisher</p>
+      <figure class="artifact artifact--paper step" style="margin-top:8px;"><img src="img/logo_meddevices_rendering.png" alt="Published Figure 10: a simple rendering of a logo for the interpolated medical device brand, MEDevices" style="width:760px;"><figcaption>Decoded into a logo template, then drawn by hand (Figure 10)</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 18 · SHAKE SHACK: THE INPUTS ═══ -->
+<section class="slide s-content" id="f-ss">
+  <div class="s-content__bar"><span>Part I · Letting Logos Speak</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">What it does: design a logo for a new brand</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main s-content__main--center">
+      <p class="lead step" style="margin:0 auto 30px;">Shake Shack is not in our data. Give the model its website and a target personality, and ask for a logo:</p>
+      <div class="artrow" style="gap:26px;">
+        <figure class="artifact artifact--paper step"><img src="img/logo_ss_words.png" alt="Word cloud of the stemmed words on Shake Shack's website: fresh, food, ensure, day, community, ingredients" style="height:306px;"><figcaption>Words from its website</figcaption></figure>
+        <figure class="artifact artifact--paper step"><img src="img/logo_ss_bp.png" alt="Bar chart of a target brand personality for Shake Shack: exciting, cool, glamorous, up-to-date high; tough, rugged, outdoorsy low" style="height:306px;"><figcaption>A target brand personality (Online Figure 17)</figcaption></figure>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 19 · SHAKE SHACK: THE TEMPLATE ═══ -->
+<section class="slide s-content" id="f-ss2">
+  <div class="s-content__bar"><span>Part I · Letting Logos Speak</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">What comes out: a template for the designer</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main s-content__main--tight">
+      <figure class="artifact artifact--paper anim a4"><img src="img/logo_ss_table.png" alt="Published Table 6: the visual profile inferred for Shake Shack, with likely categorical features (black, sans, detailed circular mark) and binary features (has a mark, high whitespace, geometric font class), each with its probability" style="width:980px;"><figcaption>The model's visual profile for Shake Shack (Table 6)</figcaption></figure>
+      <div class="ss-real step">
+        <figure class="artifact"><img src="img/logo_ss_logo.png" alt="Shake Shack's real logo: SHAKE SHACK in thin black sans serif around a thin green burger" style="height:52px;"><figcaption>The real logo</figcaption></figure>
+        <p class="lead" style="margin:0;"><strong>Matches:</strong> black, sans serif, geometric, a detailed circular mark, lots of whitespace<br><strong>Misses:</strong> light, not bold; green, not gray</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 20 · VALIDATION: THE EDITOR ═══ -->
+<section class="slide s-content" id="f-valid">
+  <div class="s-content__bar"><span>Part I · Letting Logos Speak</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">More validation: back to collecting data</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main s-content__main--center">
+      <div class="quote step" style="font-size:36px; max-width:940px; margin:0 auto;">"The reviewers are right to ask for much more validation of the method and results."<span class="quote__who" style="font-size:20px;">Editor, first round</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 21 · VALIDATION: STUDY 1 ═══ -->
+<section class="slide s-content" id="f-valid1">
+  <div class="s-content__bar"><span>Part I · Letting Logos Speak</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Study 1: an intrusion test</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main s-content__main--tight">
+      <div class="artrow anim a4" style="gap:24px;">
+        <figure class="artifact"><img src="img/logo_study1_a.png" alt="Study 1 stimulus, top: a word cloud for a randomly generated food and beverage brand, and its brand personality" style="height:316px;"></figure>
+        <figure class="artifact"><img src="img/logo_study1_b.png" alt="Study 1 stimulus, bottom: which of two logo templates better matches the brand?" style="height:316px;"></figure>
+      </div>
+      <p class="lead step" style="margin-top:34px; font-size:24px;">Draw a random brand from the model, hide one piece: 226 people picked the true piece over an intruder <span class="redword">65%</span> of the time (chance: 50%)</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 22 · VALIDATION: STUDY 2 ═══ -->
+<section class="slide s-content" id="f-valid2">
+  <div class="s-content__bar"><span>Part I · Letting Logos Speak</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Study 2: distances in z-space</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main s-content__main--tight">
+      <figure class="artifact artifact--paper anim a4"><img src="img/logo_study2_stim.png" alt="Study 2 stimulus: Adidas as the focal brand, L Brands and Teradata as follow-ups, each with its logo and its top and bottom personality traits" style="width:880px;"><figcaption>Is L Brands or Teradata closer to Adidas? (word clouds and industries cropped)</figcaption></figure>
+      <p class="lead step" style="margin-top:16px;">A near brand and a far brand: 221 people agreed with the model's judgments of brand similarity <span class="redword">77%</span> of the time (chance: 50%)</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 23 · THE REVIEW ═══ -->
+<section class="slide s-content" id="f-review">
+  <div class="s-content__bar"><span>Part I · Letting Logos Speak</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">The bigger problem: a go-no-go issue</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main" style="padding-top:40px;">
+      <div class="quote step" style="font-size:26px;">"Essentially the AE notes that most logos are designed and remain for a very long time, and in this period the brand evolves in many interesting ways <span class="gap">[…]</span> thus making the effort to link current brand personality with logo characteristics rather moot. This critique concerns me as potentially the most critical issue in terms of a <strong>go-no go decision</strong> on the paper."<span class="quote__who">Editor, first round</span></div>
+      <div class="quote step" style="font-size:26px; margin-top:40px;">"At the time of Swoosh design, Nike was a small unknown company and the founder was targeting a niche segment of serious runners. <span class="gap">[…]</span> Consumer perception has shifted dramatically. Yet the logo is the same."<span class="quote__who">AE, first round</span></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 24 · OUR ANSWER: LOGOS CHANGE ═══ -->
+<section class="slide s-content" id="f-answer">
+  <div class="s-content__bar"><span>Part I · Letting Logos Speak</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Our answer: logos change all the time</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main s-content__main--tight">
+      <figure class="artifact step"><img src="img/rl_nike.png" alt="Five Nike logos, from Blue Ribbon Sports to the bare swoosh, from the appendix of our response letter" style="height:124px;"><figcaption>Nike: three revisions since 1972</figcaption></figure>
+      <figure class="artifact step" style="margin-top:22px;"><img src="img/rl_apple.png" alt="Six Apple logos, 1976, 1977, 1998, 2001, 2007, 2017, from the appendix of our response letter" style="height:158px;"><figcaption>Apple: five revisions since 1976, the latest in 2017</figcaption></figure>
+      <div class="wash-band step" style="margin:30px 0 0;"><p class="lead" style="margin:0 auto;">We had an RA trace every logo in our data: of the <strong>389</strong> brands with a findable history, <span class="redword">137 (35%)</span> had changed their logo at least once</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 25 · THE OBJECTION BECAME A SECTION ═══ -->
+<section class="slide s-content" id="f-mcd">
+  <div class="s-content__bar"><span>Part I · Letting Logos Speak</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">The objection became a section: rebranding McDonald's</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main s-content__main--tight">
+      <figure class="artifact artifact--paper step"><img src="img/logo_mcd_logos.png" alt="Published Figure 11: three McDonald's logos, the 1990s logo, the arches alone, and the arches on red" style="height:96px;"><figcaption>Three McDonald's logos: the 1990s sign, arches only, arches on red (Figure 11)</figcaption></figure>
+      <figure class="artifact artifact--paper step" style="margin-top:20px;"><img src="img/logo_mcd_bp.png" alt="Published Figure 12: predicted brand personality ratings for the two newer logos relative to the 1990s logo, by trait" style="height:322px;"><figcaption>Predicted brand personality, relative to the 1990s logo (Figure 12)</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 26 · START TO FINISH ═══ -->
+<section class="slide s-content" id="f-timeline">
+  <div class="s-content__bar"><span>Part I · Letting Logos Speak</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Letting Logos Speak, start to finish</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main s-content__main--center">
+      <div class="jmap jmap--time" style="margin:0 0 40px;">
+        <div class="jmap__chip step"><strong>Dec 2014</strong><span>CB II final project</span></div>
+        <div class="jmap__arrow">&rarr;</div>
+        <div class="jmap__chip step"><strong>Nov 2017</strong><span>20% of the job talk</span></div>
+        <div class="jmap__arrow">&rarr;</div>
+        <div class="jmap__chip step"><strong>2018–19</strong><span>the VAE version, first year at Wharton</span></div>
+        <div class="jmap__arrow">&rarr;</div>
+        <div class="jmap__chip step"><strong>Nov 2019</strong><span>submitted to <em>Marketing Science</em></span></div>
+        <div class="jmap__arrow">&rarr;</div>
+        <div class="jmap__chip jmap__chip--end step"><strong>Jul 2021</strong><span>accepted</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 27 · PART II OPENER: the two bars again; one click fades Part I ═══ -->
+<section class="slide s-talk" id="f-part2">
+  <span class="fade-trigger step"></span>
+  <div class="talkbar talkbar--one">
+    <div class="talkbar__part">Part I</div>
+    <div>
+      <div class="talkbar__title">The life of one paper</div>
+      <div class="talkbar__sub">Letting Logos Speak, from a class project to <em>Marketing Science</em></div>
+    </div>
+  </div>
+  <div class="talkbar talkbar--two">
+    <div class="talkbar__part">Part II</div>
+    <div>
+      <div class="talkbar__title">From a paper to a stream</div>
+      <div class="talkbar__sub">The projects that grew out of it: preference measurement, influencers, market structure, personalization</div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 28 · THE TREE: two ideas, then the projects; last click shades the first branch ═══ -->
+<section class="slide s-content" id="f-tree1">
+  <div class="s-content__bar"><span>Part II · From a paper to a stream</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Two ideas out of one paper</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main s-content__main--center">
+      <div class="tree">
+        <svg class="tree__edges" viewBox="0 0 1128 470" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <g class="t-a gA"><path d="M220 209 H240 V88 H260"/></g>
+          <g class="t-b gB"><path d="M220 209 H240 V330 H260"/></g>
+          <g class="t-leaf">
+            <path class="gA" d="M510 88 H550"/>
+            <path class="gA" d="M805 88 H827 V42 H850"/>
+            <path class="gA" d="M805 88 H827 V134 H850"/>
+            <path class="gB" d="M510 330 H530 V236 H550"/>
+            <path class="gB" d="M510 330 H550"/>
+            <path class="gB" d="M510 330 H530 V424 H550"/>
+            <path class="gB" d="M805 236 H850"/>
+            <path class="dash gB" d="M385 289 C385 190, 640 210, 640 129"/>
+          </g>
+        </svg>
+        <div class="tnode tnode--root" style="left:20px; top:168px; width:200px;"><strong>Letting Logos Speak</strong><span><em>Marketing Science</em></span></div>
+        <div class="tnode tnode--branch gA t-a" style="left:260px; top:47px; width:250px;"><strong>Guide design?</strong><span>Typical &ne; optimal: what do people <em>like</em>?</span></div>
+        <div class="tnode tnode--branch gB t-b" style="left:260px; top:289px; width:250px;"><strong>VAEs as dimension reduction</strong><span>for any mix of data types</span></div>
+        <div class="tnode gA t-leaf" style="left:550px; top:47px; width:255px;"><strong>Adaptive preference measurement</strong><span><em>Management Science</em></span></div>
+        <div class="tnode gA t-leaf" style="left:850px; top:1px; width:255px;"><strong>Generative design</strong><span>with Weixin He</span></div>
+        <div class="tnode gA t-leaf" style="left:850px; top:93px; width:255px;"><strong>AI conjoint</strong><span>with Lan E. Luo</span></div>
+        <div class="tnode gB t-leaf" style="left:550px; top:195px; width:255px;"><strong>Influencer selection</strong><span>with Zijun Tian<br>and Raghu Iyengar, <em>JMR</em></span></div>
+        <div class="tnode gB t-leaf" style="left:850px; top:195px; width:255px;"><strong>Learning from feedback</strong><span>with Zijun Tian<br>and Raghu Iyengar</span></div>
+        <div class="tnode gB t-leaf" style="left:550px; top:289px; width:255px;"><strong>Market structure</strong><span>with Mingyung Kim</span></div>
+        <div class="tnode gB t-leaf" style="left:550px; top:383px; width:255px;"><strong>Heterogeneity from text</strong><span>with Khai Chiong</span></div>
+        <span class="step cue cue-a"></span><span class="step cue cue-b"></span><span class="step cue cue-leaves"></span><span class="step cue cue-focusA"></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 29 · CONJOINT: THE MOTIVATION (Cornerstone frame 8) ═══ -->
+<section class="slide s-content" id="f-conjoint">
+  <span class="img-trigger"></span>
+  <div class="s-content__bar anim a1">Part II · Preference measurement</div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Classic preference measurement</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main">
+    <div class="s-content__img-wrap" style="grid-template-columns: 1fr 560px;">
+      <ul class="blist" style="--slide-font-size:24px; gap:34px;">
+        <li class="step"><div class="blist__dot"></div><div class="blist__text"><strong>Conjoint analysis:</strong> describe products by attributes and levels, ask people to choose, back out the value of each level
+          <span class="step cue"></span>
+          <ul class="blist__sub step">
+            <li><div class="blist__sub__dot"></div><div class="blist__sub__text">Attributes and levels must be <strong>specified in advance</strong></div></li>
+            <li><div class="blist__sub__dot"></div><div class="blist__sub__text">Dozens of attributes &rArr; dozens of questions</div></li>
+          </ul>
+        </div></li>
+        <li class="step"><div class="blist__dot"></div><div class="blist__text"><strong>Adaptive methods:</strong> design the survey as you go, so each question is as informative as possible</div></li>
+      </ul>
+      <div class="s-content__img-right"><img src="img/conjoint_example.png" alt="Example conjoint task: three smartphones described by brand, size, colour and price" style="max-height:380px;"></div>
+    </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 30 · APM: WHAT IT DOES ═══ -->
+<section class="slide s-content" id="f-apm">
+  <div class="s-content__bar"><span>Part II · Preference measurement</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Adaptive preference measurement</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main" style="padding-top:4px;">
+      <div class="jmap jmap--top anim a4" style="margin-top:0;">
+        <div class="jmap__chip"><strong>1 · Embed</strong><span>each product image becomes a point in a vector space</span></div>
+        <div class="jmap__arrow">&rarr;</div>
+        <div class="jmap__chip"><strong>2 · Model</strong><span>a smooth utility function over that space, one per person</span></div>
+        <div class="jmap__arrow">&rarr;</div>
+        <div class="jmap__chip"><strong>3 · Ask</strong><span>the item that most reduces uncertainty; update; repeat</span></div>
+        <div class="jmap__arrow">&rarr;</div>
+        <div class="jmap__chip jmap__chip--end"><strong>Preferences</strong><span>predict, recommend, interpret</span></div>
+      </div>
+      <div class="stepgrid apm-grid">
+        <figure class="apm-fig step">
+          <div class="illus">
+            <div class="embed-sketch">
+              <div class="embed-sketch__dresses">
+                <img src="img/dress_a.png" alt="A black mini dress">
+                <img src="img/dress_b.png" alt="A printed maxi dress">
+              </div>
+              <svg width="372" height="296" viewBox="0 0 372 296" xmlns="http://www.w3.org/2000/svg">
+                <rect x="70" y="8" width="294" height="258" fill="#ffffff" stroke="#d8d8d2"/>
+                <g fill="#c9c9c2">
+                  <circle cx="118" cy="62" r="4"/><circle cx="160" cy="40" r="4"/><circle cx="208" cy="78" r="4"/><circle cx="252" cy="52" r="4"/><circle cx="312" cy="96" r="4"/>
+                  <circle cx="104" cy="150" r="4"/><circle cx="178" cy="132" r="4"/><circle cx="228" cy="170" r="4"/><circle cx="300" cy="150" r="4"/><circle cx="338" cy="200" r="4"/>
+                  <circle cx="130" cy="226" r="4"/><circle cx="190" cy="246" r="4"/><circle cx="268" cy="236" r="4"/><circle cx="330" cy="40" r="4"/><circle cx="92" cy="100" r="4"/>
+                </g>
+                <path d="M4 66 C 40 66, 60 92, 134 94" fill="none" stroke="#011F5B" stroke-width="2.5"/>
+                <path d="M4 224 C 60 224, 120 210, 274 196" fill="none" stroke="#990000" stroke-width="2.5"/>
+                <circle cx="140" cy="94" r="8" fill="#011F5B"/>
+                <circle cx="282" cy="196" r="8" fill="#990000"/>
+                <text x="154" y="100" fill="#011F5B" font-weight="700">z&#8321;</text>
+                <text x="296" y="202" fill="#990000" font-weight="700">z&#8322;</text>
+                <text x="217" y="288" text-anchor="middle">embedding dimension 1</text>
+                <text x="58" y="137" text-anchor="middle" transform="rotate(-90 58 137)">dimension 2</text>
+              </svg>
+            </div>
+          </div>
+          <figcaption>1 · Embed: each dress becomes a point \(z\)</figcaption>
+        </figure>
+        <figure class="apm-fig step">
+          <div class="illus">
+            <div class="fig-stack">
+              <img src="img/ms_bo_example_left_base.png" alt="Estimated utility with its uncertainty band over a one-dimensional embedding; candidate items A to E on the axis">
+              <img class="over over-d" src="img/ms_bo_example_left_d.png" alt="The same figure with the maximum-uncertainty choice, item D, marked">
+              <img class="over over-cd" src="img/ms_bo_example_left.png" alt="The same figure with both choices marked: D by maximum uncertainty, C by kernelized uncertainty reduction">
+            </div>
+          </div>
+          <figcaption>3 · Ask: D, the widest band, or C, which also informs its neighbors</figcaption>
+        </figure>
+        <span class="step cue cue-d"></span><span class="step cue cue-cd"></span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 31 · APM: HOW IT HAPPENED ═══ -->
+<section class="slide s-content" id="f-apm2">
+  <div class="s-content__bar"><span>Part II · Preference measurement</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">How it actually happened</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main s-content__main--center">
+      <figure class="artifact anim a4"><img src="img/ms_choice_task.png" alt="The survey app: which of these two dresses would you prefer?" style="height:470px;"></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 32 · EXTENSIONS ═══ -->
+<section class="slide s-content" id="f-ext">
+  <div class="s-content__bar"><span>Part II · Preference measurement</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Next: generate the designs; test the presentation</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main">
+      <ul class="blist" style="--slide-font-size:22.5px; gap:22px;">
+        <li class="step"><div class="blist__dot"></div><div class="blist__text"><strong>Generative design (with Weixin):</strong> a diffusion model draws the designs; the adaptive loop runs inside its latent space</div></li>
+      </ul>
+      <div class="twocol" style="grid-template-columns: 640px 1fr; gap:28px; align-items:center; margin:18px 0 22px;">
+        <figure class="artifact artifact--paper step"><img src="img/gen_designs_strip.png" alt="Backpack designs generated for one simulated consumer: initial queries, then the 1st, 10th, 15th and 30th predicted favorite" style="width:640px;"><figcaption>One simulated consumer: initial queries, then the 1st, 10th, 15th, and 30th predicted favorite</figcaption></figure>
+        <div class="quote--box step">
+          <div class="quote__label">Reviewer 1, on the logos paper:</div>
+          <div class="quote" style="border:none; padding:0; font-size:20.5px;">"[…] any reviewers who would ask the authors to train a generative model to produce actual pixels <span class="gap">[…]</span> that is beyond the scope of this paper and more importantly, <strong>misguided and pointless</strong>."</div>
+          <div class="quote__who" style="font-size:18px; margin-top:12px;">Our reply: "We appreciate your comment, and agree!"</div>
+        </div>
+      </div>
+      <ul class="blist" style="--slide-font-size:22.5px; gap:22px;">
+        <li class="step"><div class="blist__dot"></div><div class="blist__text"><strong>AI conjoint (with Lan):</strong> do product images and AI-written descriptions change conjoint choices? Laptops, cars, air fryers, suitcases</div></li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 33 · THE TREE AGAIN: the second branch ═══ -->
+<section class="slide s-content" id="f-tree2">
+  <div class="s-content__bar"><span>Part II · From a paper to a stream</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading">Two ideas out of one paper</h2>
+    <div class="titlerule"></div>
+    <div class="s-content__main s-content__main--center">
+      <div class="tree tree--focusB">
+        <svg class="tree__edges" viewBox="0 0 1128 470" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <g class="gA"><path d="M220 209 H240 V88 H260"/></g>
+          <g class="gB"><path d="M220 209 H240 V330 H260"/></g>
+          <g>
+            <path class="gA" d="M510 88 H550"/>
+            <path class="gA" d="M805 88 H827 V42 H850"/>
+            <path class="gA" d="M805 88 H827 V134 H850"/>
+            <path class="gB" d="M510 330 H530 V236 H550"/>
+            <path class="gB" d="M510 330 H550"/>
+            <path class="gB" d="M510 330 H530 V424 H550"/>
+            <path class="gB" d="M805 236 H850"/>
+            <path class="dash gB" d="M385 289 C385 190, 640 210, 640 129"/>
+          </g>
+        </svg>
+        <div class="tnode tnode--root" style="left:20px; top:168px; width:200px;"><strong>Letting Logos Speak</strong><span><em>Marketing Science</em></span></div>
+        <div class="tnode tnode--branch gA" style="left:260px; top:47px; width:250px;"><strong>Guide design?</strong><span>Typical &ne; optimal: what do people <em>like</em>?</span></div>
+        <div class="tnode tnode--branch gB" style="left:260px; top:289px; width:250px;"><strong>VAEs as dimension reduction</strong><span>for any mix of data types</span></div>
+        <div class="tnode gA" style="left:550px; top:47px; width:255px;"><strong>Adaptive preference measurement</strong><span><em>Management Science</em></span></div>
+        <div class="tnode gA" style="left:850px; top:1px; width:255px;"><strong>Generative design</strong><span>with Weixin He</span></div>
+        <div class="tnode gA" style="left:850px; top:93px; width:255px;"><strong>AI conjoint</strong><span>with Lan E. Luo</span></div>
+        <div class="tnode gB" style="left:550px; top:195px; width:255px;"><strong>Influencer selection</strong><span>with Zijun Tian<br>and Raghu Iyengar, <em>JMR</em></span></div>
+        <div class="tnode gB" style="left:850px; top:195px; width:255px;"><strong>Learning from feedback</strong><span>with Zijun Tian<br>and Raghu Iyengar</span></div>
+        <div class="tnode gB" style="left:550px; top:289px; width:255px;"><strong>Market structure</strong><span>with Mingyung Kim</span></div>
+        <div class="tnode gB" style="left:550px; top:383px; width:255px;"><strong>Heterogeneity from text</strong><span>with Khai Chiong</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 34 · TIKTOK: HOW IT STARTED ═══ -->
+<section class="slide s-content" id="f-tt1">
+  <div class="s-content__bar"><span>Part II · Influencers</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Influencers: data first, question later</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main">
+      <div class="twocol" style="grid-template-columns: 540px 1fr; gap:44px;">
+        <div class="step">
+          <figure class="artifact artifact--paper"><img src="img/tt2020_powerlaw.png" alt="From the December 2020 write-up: refresh rates of two TikTok challenges over two weeks, with fitted power-law curves" style="width:540px;"><figcaption>December 2020 write-up: power laws in trending challenges</figcaption></figure>
+          <p class="lead" style="text-align:left; font-size:21px; margin:30px 0 0;">Thousands of scraped videos, no research question; months of meetings</p>
+        </div>
+        <div class="quote--box step">
+          <div class="quote__label">What I kept asking for:</div>
+          <div class="quote" style="border:none; padding:0; font-size:22px;">"(1) Here is the actual concrete problem faced by a company, with a super specific, real world example. (2) Here is how your average firm might solve that problem. (3) Here is the better way of doing it (and why it's better, and why it's new)."</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 35 · TIKTOK: THE VAE ═══ -->
+<section class="slide s-content" id="f-ttvae">
+  <div class="s-content__bar"><span>Part II · Influencers</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Step one: the logos VAE, rebuilt for video</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main s-content__main--tight">
+      <figure class="artifact artifact--paper step"><img src="img/tt_smvae_architecture.png" alt="Figure 4: the SMVAE; words, visual, audio, and editing features pass through domain encoders into one latent representation, and domain decoders reconstruct them" style="height:300px;"><figcaption>The structured multimodal VAE (Figure 4). Reconstructing a video's words: accuracy .14 from text alone, .38 from all four modalities</figcaption></figure>
+      <div class="vae step">
+        <div class="vae__tag">VAE</div>
+        <div class="vae__chip"><div class="vae__k">In</div><div class="vae__v">Each video's text, image, audio, and editing features</div></div>
+        <div class="vae__arrow">&rarr;</div>
+        <div class="vae__chip vae__chip--z"><div class="vae__k">Latent vector</div><div class="vae__v">\(r_n\): one vector per video</div></div>
+        <div class="vae__arrow">&rarr;</div>
+        <div class="vae__chip"><div class="vae__k">Used for</div><div class="vae__v">Holding content fixed while estimating what followers do to impressions</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 36 · TIKTOK: FEI ═══ -->
+<section class="slide s-content" id="f-tt2">
+  <div class="s-content__bar"><span>Part II · Influencers</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Mega or micro? The follower elasticity of impressions</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main" style="padding-top:16px;">
+      <div class="wash-band step" style="margin:0 0 12px;">
+        <div class="eq-display" style="font-size:29px;">$$\text{FEI}(F, X) = \frac{\partial}{\partial F}\, \mathbb{E}\big[\,Y \mid F, X\,\big]$$</div>
+      </div>
+      <p class="lead step" style="margin:10px auto 18px;">\(Y\): log impressions; \(F\): log followers (instrumented); \(X\): the video, <span class="redword">embedded by the multimodal VAE</span></p>
+      <figure class="artifact artifact--paper step"><img src="img/tt_fei_average.png" alt="Figure 6: average FEI by log followers, peaking in the mid range, and the counterfactual log impressions curve" style="height:290px;"><figcaption>Average FEI and counterfactual impressions by follower size (Figure 6)</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 37 · FEEDBACK: THE VAE AND THE TIME SERIES ═══ -->
+<section class="slide s-content" id="f-fb">
+  <div class="s-content__bar"><span>Part II · Influencers</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Should influencers integrate feedback?</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main">
+      <p class="lead step" style="margin:20px auto 34px; font-size:24px;"><strong>Data:</strong> full posting histories of 3,000+ TikTok influencers: 250,000+ videos and their comments</p>
+      <div class="step">
+        <div class="het-k">Stage 1: how much of each video do the last video's comments explain?</div>
+        <div class="wash-band" style="margin:10px 0 18px; padding:16px 24px;">
+          <div class="eq-display" style="font-size:33px;">$$x_t = x_{t-1} + w_t, \qquad y_t = Z\,x_t + D\,c_t + e_t$$</div>
+        </div>
+        <ul class="blist" style="--slide-font-size:22.5px; gap:14px;">
+          <li><div class="blist__dot"></div><div class="blist__text">\(y_t\): the video, in the TikTok VAE's 256 dimensions; \(c_t\): the comments on the last video, in the same space</div></li>
+          <li><div class="blist__dot"></div><div class="blist__text">\(Z x_t\): the creator's own trajectory (64 states); \(D c_t\): what the comments add; <strong>integration</strong> = their partial \(R^2\)</div></li>
+        </ul>
+      </div>
+      <div class="vae step" style="margin-top:44px;">
+        <div class="vae__tag">VAE</div>
+        <div class="vae__chip"><div class="vae__k">In</div><div class="vae__v">Each video, and the comments on earlier ones</div></div>
+        <div class="vae__arrow">&rarr;</div>
+        <div class="vae__chip vae__chip--z"><div class="vae__k">Latent vector</div><div class="vae__v">The TikTok VAE's space, shared by videos and comments</div></div>
+        <div class="vae__arrow">&rarr;</div>
+        <div class="vae__chip"><div class="vae__k">Used for</div><div class="vae__v">Per creator: how much of the next video the comments explain</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 38 · FEEDBACK: THE CAUSAL QUESTION ═══ -->
+<section class="slide s-content" id="f-fb2">
+  <div class="s-content__bar"><span>Part II · Influencers</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Stage 2: what integration does to engagement</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main s-content__main--center">
+      <figure class="artifact artifact--paper anim a4"><img src="img/fb_architecture.png" alt="Second-stage architecture: covariates and the integration schedule pass through representation networks and treatment-specific heads" style="height:470px;"><figcaption>A neural treatment-effect model of engagement</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 39 · FEEDBACK: THE RESULT ═══ -->
+<section class="slide s-content" id="f-fb3">
+  <div class="s-content__bar"><span>Part II · Influencers</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Integrate some, not all: engagement peaks around 50–60%</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main s-content__main--center">
+      <figure class="artifact artifact--paper anim a4"><img src="img/fb_average.png" alt="Counterfactual log comments by percent of integration: rising from 0 to a peak at 0.5 to 0.6, then falling" style="height:470px;"><figcaption>Predicted engagement at each level of integration, averaged over videos</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 40 · MARKET STRUCTURE ═══ -->
+<section class="slide s-content" id="f-ms">
+  <div class="s-content__bar"><span>Part II · Representations</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Inferring market structure with graph autoencoders</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main">
+      <p class="lead step" style="margin:0 auto 12px; font-size:25px;">Which of thousands of products are complements, and which substitutes?</p>
+      <figure class="artifact artifact--paper step"><img src="img/mk_model_diagram.png" alt="Purchase history becomes a product relationship graph; with side information it feeds latent product representations, which reconstruct the graph" style="height:224px;"></figure>
+      <p class="lead step" style="margin:14px auto 0;">Co-purchases within vs. across trips build the graph; product attributes fill in rarely bought items</p>
+      <div class="vae step">
+        <div class="vae__tag">VAE</div>
+        <div class="vae__chip"><div class="vae__k">In</div><div class="vae__v">The co-purchase graph, plus names, descriptions, images, prices</div></div>
+        <div class="vae__arrow">&rarr;</div>
+        <div class="vae__chip vae__chip--z"><div class="vae__k">Latent vector</div><div class="vae__v">\(z_j\): one vector per product (UPC)</div></div>
+        <div class="vae__arrow">&rarr;</div>
+        <div class="vae__chip"><div class="vae__k">Used for</div><div class="vae__v">Rebuilding the graph from \(z_j^\top Q\, z_k\), rarely bought items included</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 41 · HETEROGENEITY: FROM THE MULTILEVEL MODEL ═══ -->
+<section class="slide s-content" id="f-het">
+  <div class="s-content__bar"><span>Part II · Representations</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Learning heterogeneity from unstructured data</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main">
+      <p class="lead anim a4" style="margin:8px auto 26px; font-size:26px;">Can what people write predict what they prefer, before they choose anything?</p>
+      <div class="step">
+        <div class="het-k">The usual multilevel model (Rossi, McCulloch &amp; Allenby 1996)</div>
+        <div class="wash-band" style="margin:10px 0 14px; padding:16px 24px;">
+          <div class="eq-display" style="font-size:33px;">$$y_{it} \sim p(y \mid \beta_i, X_{it}), \qquad \beta_i \sim \mathcal{N}(\Delta' z_i,\, V_\beta)$$</div>
+        </div>
+        <ul class="blist" style="--slide-font-size:22.5px; gap:8px;">
+          <li><div class="blist__dot"></div><div class="blist__text"><strong>Observed heterogeneity:</strong> demographics \(z_i\) shift the prior; <strong>unobserved:</strong> each person's choices update it</div></li>
+        </ul>
+      </div>
+      <div class="step" style="margin-top:38px;">
+        <div class="het-k">What if the data describing people are unstructured, like text?</div>
+        <ul class="blist" style="--slide-font-size:22.5px; gap:8px; margin-top:10px;">
+          <li><div class="blist__dot"></div><div class="blist__text">Then \(Z_i\) is an embedding, but there's no reason it should relate linearly to the parameters of interest</div></li>
+        </ul>
+      </div>
+      <div class="step" style="margin-top:8px;">
+        <ul class="blist" style="--slide-font-size:22.5px; gap:8px;">
+          <li><div class="blist__dot"></div><div class="blist__text"><strong>Solution:</strong> link it to the parameters through a neural network, \(\mu_\phi\) and \(\Sigma_\phi\)</div></li>
+        </ul>
+        <div class="wash-band" style="margin:12px 0 0; padding:16px 24px;">
+          <div class="eq-display" style="font-size:33px;">$$\beta_i \sim \mathcal{N}\big(\mu_\phi(Z_i),\, \Sigma_\phi(Z_i)\big)$$</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 42 · HETEROGENEITY: EX-ANTE AND EX-POST ═══ -->
+<section class="slide s-content" id="f-het2">
+  <div class="s-content__bar"><span>Part II · Representations</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Ex-ante prediction, ex-post updating</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main">
+      <div class="step">
+        <div class="het-k">Ex-ante: a new user, before any choices</div>
+        <div class="wash-band" style="margin:10px 0 12px; padding:14px 24px;">
+          <div class="eq-display" style="font-size:31px;">$$p_\phi(\beta_i \mid Z_i) = \mathcal{N}\big(\mu_\phi(Z_i),\, \Sigma_\phi(Z_i)\big)$$</div>
+        </div>
+        <ul class="blist" style="--slide-font-size:22.5px; gap:8px;">
+          <li><div class="blist__dot"></div><div class="blist__text">The <strong>ex-ante network</strong> is the prior: what people write predicts what they prefer</div></li>
+        </ul>
+      </div>
+      <div class="step" style="margin-top:30px;">
+        <div class="het-k">Ex-post: once they start choosing</div>
+        <div class="wash-band" style="margin:10px 0 12px; padding:14px 24px;">
+          <div class="eq-display" style="font-size:31px;">$$q_\lambda(\beta_i \mid \mathcal{D}_i) = \mathcal{N}\big(\mu_\lambda(\mathcal{D}_i),\, \Sigma_\lambda(\mathcal{D}_i)\big), \qquad \mathcal{D}_i = \{y_{it}, X_{it}\}_{t=1}^{T_i}$$</div>
+        </div>
+        <ul class="blist" style="--slide-font-size:22.5px; gap:8px;">
+          <li><div class="blist__dot"></div><div class="blist__text">The <strong>ex-post network</strong> maps a user's choices straight to an approximate posterior (amortized inference)</div></li>
+        </ul>
+      </div>
+      <p class="lead step" style="margin:52px auto 0; font-size:28px; color:var(--red);"><strong style="color:inherit;">Notice:</strong> the structure mirrors a VAE!</p>
+    </div>
+  </div>
+</section>
+
+<!-- ═══ 43 · LESSONS ═══ -->
+<section class="slide s-content" id="f-lessons">
+  <div class="s-content__bar anim a1"><span>Closing</span></div>
+  <div class="s-content__body">
+    <h2 class="s-content__heading anim a2">Lessons, in hindsight</h2>
+    <div class="titlerule anim a3"></div>
+    <div class="s-content__main" style="padding-top:0;">
+      <div class="takeaways lessons">
+        <div class="takeaway step"><div class="takeaway__num">1</div><div class="takeaway__text"><strong>Ideas come from sideways:</strong> a CB class, a CS reading group, a guest speaker, a TA job</div></div>
+        <div class="takeaway step"><div class="takeaway__num">2</div><div class="takeaway__text"><strong>Collect your own data:</strong> often the easy part</div></div>
+        <div class="takeaway step"><div class="takeaway__num">3</div><div class="takeaway__text"><strong>A constraint can become the contribution:</strong> too few logos &rarr; theory-driven features</div></div>
+        <div class="takeaway step"><div class="takeaway__num">4</div><div class="takeaway__text"><strong>Stuck is normal:</strong> the fix came from a reading group, years earlier</div></div>
+        <div class="takeaway step"><div class="takeaway__num">5</div><div class="takeaway__text"><strong>Good questions are made, not found:</strong> months of iteration before the TikTok paper had one</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+
+
+</div>
+</div>
+
+<div id="chrome">
+  <div id="dots"></div>
+  <div id="progress-track"><div id="progress-fill"></div></div>
+  <div id="counter">1 / 43</div>
+  <button class="chrome-btn" onclick="window.print()" title="Print / Save PDF">&#128424;</button>
+  <button class="chrome-btn" onclick="toggleFullscreen()" title="Fullscreen">&#10548;</button>
+</div>
+
+<script>
+/* ── NAVIGATION ─────────────────────────────────────────────── */
+let slides, dotsEl, counterEl, progressFill;
+let current = 0;
+
+function initDeck() {
+  slides       = document.querySelectorAll('.slide');
+  dotsEl       = document.getElementById('dots');
+  counterEl    = document.getElementById('counter');
+  progressFill = document.getElementById('progress-fill');
+  dotsEl.innerHTML = '';
+  current = 0;
+  slides[0].classList.add('active');
+  slides.forEach((_, i) => {
+    const d = document.createElement('div');
+    d.className = 'dot' + (i === 0 ? ' active' : '');
+    d.addEventListener('click', () => goTo(i));
+    dotsEl.appendChild(d);
+  });
+  scaleDeck();
+  counterEl.textContent = '1 / ' + slides.length;
+  /* QA / deep links: ?slide=N (1-based) jumps there; &reveal=1 shows every step; &steps=k shows the first k */
+  const q = new URLSearchParams(location.search);
+  if (q.has('slide')) {
+    const n = Math.max(1, Math.min(parseInt(q.get('slide'), 10) || 1, slides.length));
+    jumpTo(n - 1);
+    if (q.get('reveal') === '1') { document.body.classList.add('qa'); slides[current].querySelectorAll('.step').forEach(s => s.classList.add('visible')); }
+    if (q.has('steps')) { document.body.classList.add('qa'); const k = parseInt(q.get('steps'), 10) || 0; slides[current].querySelectorAll('.step').forEach((s, i) => { if (i < k) s.classList.add('visible'); }); }
+    if (q.get('back') === '1') { document.body.classList.add('qa'); goTo(current - 1); }
+  }
+}
+
+function jumpTo(n) {
+  /* the outgoing slide stays opaque underneath while the incoming one fades in on top,
+     so the stage never shows through and a shared header stays put */
+  const prev = slides[current];
+  slides.forEach(s => s.classList.remove('leaving'));
+  prev.classList.add('leaving');
+  prev.classList.remove('active');
+  clearTimeout(window._leaveTimer);
+  window._leaveTimer = setTimeout(() => {
+    prev.classList.remove('leaving');
+    if (!prev.classList.contains('active')) prev.querySelectorAll('.step.visible').forEach(s => s.classList.remove('visible'));
+  }, 420);
+  dotsEl.children[current].classList.remove('active');
+  current = Math.max(0, Math.min(n, slides.length - 1));
+  slides[current].classList.add('active');
+  dotsEl.children[current].classList.add('active');
+  counterEl.textContent = (current + 1) + ' / ' + slides.length;
+  progressFill.style.width = ((current / (slides.length - 1)) * 100) + '%';
+}
+
+function goTo(n) {
+  if (n > current) {
+    const nextStep = slides[current].querySelector('.step:not(.visible)');
+    if (nextStep) { nextStep.classList.add('visible'); return; }
+  }
+  const back = n < current;
+  jumpTo(n);
+  if (back) revealAll();   /* going back lands on the previous frame with every build shown */
+}
+function revealAll() { slides[current].querySelectorAll('.step').forEach(s => s.classList.add('visible')); }
+
+/* link buttons: [More Info] / [Back] by section id, so renumbering never breaks them */
+function goToId(id) {
+  const el = document.getElementById(id);
+  const i = Array.prototype.indexOf.call(slides, el);
+  if (i >= 0) { const back = i < current; jumpTo(i); if (back) revealAll(); }
+}
+
+function scaleDeck() {
+  const vw = window.innerWidth;
+  const vh = window.innerHeight - 44;
+  const scale = Math.min(vw / 1280, vh / 720);
+  document.getElementById('deck').style.transform = 'scale(' + scale + ')';
+  document.getElementById('stage').style.bottom = '44px';
+}
+window.addEventListener('resize', scaleDeck);
+
+document.addEventListener('keydown', e => {
+  if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT') {
+    if (e.key === 'Escape') e.target.blur();
+    return;
+  }
+  switch (e.key) {
+    case 'ArrowRight': case 'ArrowDown': case ' ': case 'PageDown':
+      e.preventDefault(); goTo(current + 1); break;
+    case 'ArrowLeft': case 'ArrowUp': case 'PageUp':
+      e.preventDefault(); goTo(current - 1); break;
+    case 'f': case 'F': toggleFullscreen(); break;
+    case 'p': case 'P': window.print(); break;
+  }
+});
+
+function toggleFullscreen() {
+  if (!document.fullscreenElement) {
+    document.documentElement.requestFullscreen().catch(() => {});
+  } else {
+    document.exitFullscreen().catch(() => {});
+  }
+}
+document.addEventListener('fullscreenchange', scaleDeck);
+
+/* ── CLICK TO ADVANCE ────────────────────────────────────────── */
+document.addEventListener('click', e => {
+  if (e.target.closest('button, textarea, input, a, .dot, #chrome')) return;
+  if (window.getSelection && String(window.getSelection())) return;
+  goTo(current + 1);
+});
+
+/* ── INIT ────────────────────────────────────────────────────── */
+initDeck();
+</script>
+</body>
+</html>
