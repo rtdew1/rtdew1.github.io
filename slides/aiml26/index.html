@@ -643,7 +643,7 @@ svg.brandspace.step { display: block; }
     <div class="step" style="margin-top:18px;">
       <p class="eqline">Priors parameterized via <strong>neural networks</strong>:</p>
       <div class="eqbox">
-        <div class="eq-display" style="margin:6px auto 2px;">$$\begin{aligned} p_\phi(\theta_i \mid Z_i) &amp;= \mathcal{N}\big({\color{#990000}\mu^{(\theta)}_\phi(Z_i)},\ {\color{#990000}\Sigma^{(\theta)}_\phi(Z_i)}\big)\\ p_\phi(v_{it} \mid Q_{it}) &amp;= \mathcal{N}\big({\color{#990000}\mu^{(v)}_\phi(Q_{it})},\ {\color{#990000}\Sigma^{(v)}_\phi(Q_{it})}\big)\end{aligned}$$</div>
+        <div class="eq-display" style="margin:6px auto 2px;">$$\begin{aligned} p_\phi(\theta_i \mid Z_i) &amp;= \mathcal{N}\big({\color{#990000}\mu^{(\theta)}_\phi(Z_i)},\ {\color{#990000}\Sigma^{(\theta)}_\phi(Z_i)}\big)\\ p_\phi(v_{it} \mid Z_i, Q_{it}) &amp;= \mathcal{N}\big({\color{#990000}\mu^{(v)}_\phi(Z_i, Q_{it})},\ {\color{#990000}\Sigma^{(v)}_\phi(Z_i, Q_{it})}\big)\end{aligned}$$</div>
         <span class="netchip">Ex-ante network</span>
       </div>
     </div>
@@ -660,7 +660,7 @@ svg.brandspace.step { display: block; }
     <div class="s-content__main" style="padding-top:6px;">
       <div class="step">
         <p class="eqline">Approximate posterior via <strong>variational inference</strong>:</p>
-        <div class="eq-display" style="margin:8px auto 4px;">$$p(\theta_i, \vec v_i \mid \mathcal{D}_i) \approx q_\lambda(\theta_i \mid \mathcal{D}_i)\prod_{t=1}^{T_i} q_\lambda(v_{it} \mid \mathcal{D}_i, t), \qquad \mathcal{D}_i = \{y_{it}, X_{it}, Q_{it}\}_{t=1}^{T_i}$$</div>
+        <div class="eq-display" style="margin:8px auto 4px;">$$p(\theta_i, \vec v_i \mid \mathcal{D}_i) \approx q_\lambda(\theta_i \mid \mathcal{D}_i)\prod_{t=1}^{T_i} q_\lambda(v_{it} \mid \mathcal{D}_i, t), \qquad \mathcal{D}_i = \big\{Z_i,\ \{y_{it}, X_{it}, Q_{it}\}_{t=1}^{T_i}\big\}$$</div>
       </div>
       <ul class="blist" style="--slide-font-size:22px; gap:16px; margin-top:18px;">
         <li class="step"><div class="blist__dot"></div><div class="blist__text"><strong>Uncertainty where it matters:</strong> on each person's \(\theta_i\) and \(v_{it}\); network weights \(\phi\) fixed, as in a VAE or empirical Bayes
