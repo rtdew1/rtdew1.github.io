@@ -741,10 +741,10 @@ svg.brandspace.step { display: block; }
     <h2 class="s-content__heading anim a2">Cold start: new customers, from what they write</h2>
     <div class="titlerule anim a3"></div>
     <div class="s-content__main" style="padding-top:14px;">
-      <img class="anim a4" src="img/talk_cold_start_text.png" alt="Cold-start log loss: our model from the essay embedding 0.542, from 30 trait ratings of the essays 0.554, random-coefficient logit 0.593" style="display:block; width:900px; margin:0 auto;">
+      <img class="anim a4" src="img/talk_cold_start_text.png" alt="Cold-start log loss: with context effects from the full text of the essays 0.542, with context effects from 30 structured ratings of the essays 0.554, no context effects 0.584" style="display:block; width:900px; margin:0 auto;">
       <p class="verdict step" style="margin-top:22px;">Boiling the text down to named scores throws information away</p>
     </div>
-    <div class="footnote">Ex-ante network only: 206 held-out people, 40 questions each, predicted before any answers. Ratings by Qwen3-32B; each text input at its validation-chosen setting. Ratings minus embedding: +0.012 (95% interval +0.005 to +0.019).</div>
+    <div class="footnote">Ex-ante network only: 206 held-out people, 40 questions each, predicted before any answers. Ratings by Qwen3-32B; each text input at its validation-chosen setting. No context effects: full text, no product term. Ratings minus embedding: +0.012 (95% interval +0.005 to +0.019).</div>
   </div>
 </section>
 
